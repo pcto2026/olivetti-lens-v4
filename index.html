@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Olivetti Visione 2.0</title>
+    <style>
+        :root { --ol-blue: #0052A3; --ol-red: #E30613; --ol-green: #00FF00; --ol-orange: #FF8800; }
+        body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #000; font-family: -apple-system, sans-serif; color: white; }
+        
+        /* FOTOCAMERA - Mantenute le vecchie caratteristiche di stabilità e filtro */
+        video { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; filter: saturate(0.6) brightness(1.1); }
+
+        /* MIRINO CENTRALE (Con puntini come nella foto) */
+        .scanner-box {
+            position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+            width: 220px; height: 160px; border: 3px solid #fff; border-radius: 25px;
+            z-index: 5; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 0 1000px rgba(0,0,0,0.4);
+        }
+        .scanner-text { color: white; font-weight: bold; font-size: 14px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .dots { animation: blink 1.5s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* PANNELLO INDICE OLIVETTI - Trasparente, bianco, abbassato */
+        .index-panel {
+            position: absolute; bottom: 0; left: 0; right: 0; height: 50%;
+            background: rgba(255, 255, 255, 0.85); border-top-left-radius: 40px; border-top-right-radius: 40px;
+            z-index: 10; padding: 25px; color: #333; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            text-align: center; box-shadow: 0 -10px 30px rgba(0,0,0,0.3);
+            overflow-y: auto;
+        }
+
+        .title { font-size: 16px; font-weight: bold; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1.2px; color: #222; }
+
+        /* GAUGE SEMICERCHIO COLORATO (Esatto come nella foto) */
+        .gauge-box { position: relative; width: 180px; height: 90px; margin: 0 auto 10px; overflow: hidden; }
+        .gauge-img { 
+            width: 180px; height: 180px; border-radius: 50%; 
+            background: conic-gradient(from -90deg, #ff3b30 0%, #ffcc00 25%, #4cd964 50%, #fff 50%);
+            mask: radial-gradient(circle, transparent 55%, black 56%);
+            -webkit-mask: radial-gradient(circle, transparent 55%, black 56%);
+        }
+        .needle {
+            position: absolute; bottom: 0; left: 50%; width: 4px; height: 75px;
+            background: #333; transform-origin: bottom center;
+            transform: rotate(-90deg); transition: transform 3s ease-out;
+        }
+
+        .indice-text { font-weight: bold; font-size: 18px; margin-top: 5px; color: #222; }
+        .sub-text { font-size: 10px; color: #666; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* GRIGLIA DATI (Identica alla foto con icone) */
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left; }
+        .stat-item { margin-bottom: 12px; position: relative; }
+        .stat-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+        .stat-label { font-size: 9px; font-weight: 800; text-transform: uppercase; color: #444; }
+        .stat-value { font-size: 11px; font-weight: bold; color: #222; }
+        .bar-bg { width: 100%; height: 6px; background: #eee; border-radius: 10px; overflow: hidden; }
+        .bar-fill { height: 100%; width: 0%; border-radius: 10px; transition: width 2.5s ease; }
+
+        /* PULSANTE (Stile della foto) */
+        button { 
+            width: 100%; padding: 16px; border-radius: 15px; border: none; 
+            background: #eee; color: #333; font-weight: bold; font-size: 14px; margin-top: 25px;
+            cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        /* PALLINI E FRECCE DI CORREZIONE (A comparsa) */
+        .correction-marker {
+            position: absolute; width: 10px; height: 10px; background: red; border-radius: 50%;
+            border: 2px solid white; box-shadow: 0 0 10px rgba(255,0,0,0.5);
+            display: none; z-index: 15; animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(255, 0, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); } }
+
+        .arrow-line { position: absolute; background: red; height: 2px; display: none; z-index: 14; }
+        .correction-box {
+            position: absolute; background: rgba(255, 50, 50, 0.9); color: white;
+            padding: 8px 12px; border-radius: 8px; font-size: 10px; font-weight: bold;
+            display: none; z-index: 15; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+    <video id="v" autoplay playsinline muted></video>
+    
+    <div class="scanner-box"><div id="scanner-status" class="scanner-text">ANALISI IN CORSO<span class="dots">...</span></div></div>
+
+    <div class="index-panel">
+        <div class="title">Bilancio Sociale Digitale</div>
+        
+        <div class="gauge-box">
+            <div class="gauge-img"></div>
+            <div id="needle" class="needle"></div>
+        </div>
+        <div class="indice-text">INDICE OLIVETTI</div>
+        <div class="sub-text">BENESSERE COMUNITARIO: <span id="rating" style="color:#666">IN ATTESA</span></div>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-header"><span class="stat-label">CULTURA & TEMPO</span><span id="v1" class="stat-value">0%</span></div>
+                <div class="bar-bg"><div id="b1" class="bar-fill" style="background:#ff3b30;"></div></div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-header"><span class="stat-label">PRODUTTIVITÀ</span><span id="v2" class="stat-value">0%</span></div>
+                <div class="bar-bg"><div id="b2" class="bar-fill" style="background:#4cd964;"></div></div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-header"><span class="stat-label">RELAZIONI UMANE</span><span id="v3" class="stat-value">0%</span></div>
+                <div class="bar-bg"><div id="b3" class="bar-fill" style="background:#ff3b30;"></div></div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-header"><span class="stat-label">SPAZI & VERDE</span><span id="v4" class="stat-value">0%</span></div>
+                <div class="bar-bg"><div id="b4" class="bar-fill" style="background:#ffcc00;"></div></div>
+            </div>
+        </div>
+
+        <button id="btn" onclick="startScan()">GENERA REPORT PCTO</button>
+    </div>
+
+    <div id="m1" class="correction-marker" style="top: 75%; left: 30%;"></div>
+    <div id="m2" class="correction-marker" style="top: 85%; left: 30%;"></div>
+    <div id="m3" class="correction-marker" style="top: 85%; left: 70%;"></div>
+
+    <div id="l1" class="arrow-line" style="top: 75%; left: 30%; width: 5px; transform: rotate(-10deg);"></div>
+    <div id="l2" class="arrow-line" style="top: 85%; left: 30%; width: 5px; transform: rotate(-10deg);"></div>
+    <div id="l3" class="arrow-line" style="top: 85%; left: 70%; width: 5px; transform: rotate(10deg);"></div>
+
+    <div id="c1" class="correction-box" style="top: 72%; left: 33%;">CORREZIONE: Incentivare cultura</div>
+    <div id="c2" class="correction-box" style="top: 82%; left: 33%;">CORREZIONE: Relazioni deboli</div>
+    <div id="c3" class="correction-box" style="top: 82%; left: 73%;">CORREZIONE: Aggiungere verde</div>
+
+    <script>
+        const v = document.getElementById('v');
+        // Vecchie caratteristiche fotocamera mantenute per stabilità
+        async function start() {
+            try {
+                const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                v.srcObject = s;
+            } catch (e) {
+                navigator.mediaDevices.getUserMedia({video: true}).then(s => v.srcObject = s);
+            }
+        }
+
+        function startScan() {
+            document.getElementById('btn').innerText = "CALCOLO IN CORSO...";
+            document.getElementById('scanner-status').innerHTML = "ANALISI IN CORSO<span class='dots'>...</span>";
+            document.getElementById('btn').disabled = true;
+            
+            // Animazione semicerchio (si posiziona sul giallo/basso)
+            document.getElementById('needle').style.transform = "rotate(-50deg)";
+            
+            setTimeout(() => {
+                // Impostazione risultati (Bassi per tutto tranne Produttività)
+                document.getElementById('b1').style.width = "25%"; document.getElementById('v1').innerText = "25%"; // Cultura
+                document.getElementById('b2').style.width = "90%"; document.getElementById('v2').innerText = "90%"; // Produttività
+                document.getElementById('b3').style.width = "18%"; document.getElementById('v3').innerText = "18%"; // Relazioni
+                document.getElementById('b4').style.width = "20%"; document.getElementById('v4').innerText = "20%"; // Spazi
+
+                document.getElementById('rating').innerText = "NON CONFORME (BOCCIATO)";
+                document.getElementById('rating').style.color = "#ff3b30";
+                
+                // Comparsa dei pallini e dei box di testo con frecce
+                showCorrections();
+            }, 3000); // 3 secondi di caricamento
+        }
+
+        function showCorrections() {
+            // Mostra tutto
+            const elements = ['m1', 'm2', 'm3', 'l1', 'l2', 'l3', 'c1', 'c2', 'c3'];
+            elements.forEach(id => document.getElementById(id).style.display = 'block');
+        }
+
+        window.onload = start;
+    </script>
+</body>
+</html>
